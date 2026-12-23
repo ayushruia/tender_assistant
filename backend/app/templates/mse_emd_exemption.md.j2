@@ -1,0 +1,24 @@
+# MSE / EMD Exemption Declaration
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid No.:** {{ tender.external_id or need('', 'tender number') }}
+**Bidder:** {{ company.legal_name or company.name or need('', 'legal name') }}
+
+We claim the benefit available to Micro and Small Enterprises under the Public Procurement Policy for MSEs and the GeM / tender terms:
+
+| Particular | Detail |
+| --- | --- |
+| Udyam registration no. | {{ company.udyam or need('', 'Udyam registration number') }} |
+| MSME category | {{ company.msme_category or need('', 'Micro / Small / Medium') }} |
+| GSTIN | {{ company.gstin or need('', 'GSTIN') }} |
+| Exemption claimed | EMD and tender fee (where permitted by the bid document) |
+
+We declare that:
+1. The firm is a Micro / Small Enterprise and holds a valid Udyam registration.
+2. We are claiming exemption from EMD / tender fee as permitted by the bid document.
+3. If the tender does not permit this exemption, we will pay the EMD through the prescribed channel within the bid submission time.
+
+Attached: {{ 'Udyam certificate uploaded' if 'udyam_certificate' in company.documents|map(attribute='kind')|list else '[[NEEDS INPUT: attach Udyam certificate]]' }}
+
+Authorised signatory: {{ need(company.authorised_signatory, 'authorised signatory name') }}
+Date: {{ today }}

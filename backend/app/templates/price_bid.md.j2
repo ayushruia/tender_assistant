@@ -1,0 +1,31 @@
+# Price Bid / Financial Proposal
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid No.:** {{ tender.external_id or need('', 'tender number') }}
+**Bidder:** {{ company.legal_name or company.name or need('', 'legal name') }}
+**Date:** {{ today }}
+
+## Price summary
+
+| Particular | Amount (₹) |
+| --- | --- |
+| Estimated tender value | {{ '{:,.2f}'.format(tender.estimated_value) if tender.estimated_value else need('', 'estimated value') }} |
+| Our quoted value (excl. GST) | [[NEEDS INPUT: quoted value excluding GST]] |
+| GST | [[NEEDS INPUT: GST rate and amount]] |
+| Total quoted value (incl. GST) | [[NEEDS INPUT: total including GST]] |
+
+## Notes
+
+1. Rates are quoted in Indian Rupees and are inclusive of all taxes, duties, freight, installation and other charges unless the BOQ says otherwise.
+2. The online BOQ on GeM is the authoritative price bid. This document is a working copy - enter the same rates online.
+3. Prices are valid for the bid validity period stated in the tender.
+
+## BOQ worksheet
+
+| # | Item description | Qty | Unit | Rate (₹) | Amount (₹) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [[NEEDS INPUT: item 1 description from BOQ]] | [[NEEDS INPUT: quantity]] | [[NEEDS INPUT: unit]] | [[NEEDS INPUT: rate]] | [[NEEDS INPUT: amount]] |
+| 2 | [[NEEDS INPUT: item 2 description from BOQ]] | [[NEEDS INPUT: quantity]] | [[NEEDS INPUT: unit]] | [[NEEDS INPUT: rate]] | [[NEEDS INPUT: amount]] |
+| | | | | **Total** | [[NEEDS INPUT: total]] |
+
+Authorised signatory: {{ need(company.authorised_signatory, 'authorised signatory name') }}

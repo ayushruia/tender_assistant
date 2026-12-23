@@ -1,0 +1,40 @@
+# Bid Cover Letter
+
+**To:** {{ tender.department or tender.buyer or need('', 'buyer department') }}
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid / Tender No.:** {{ tender.external_id or need('', 'tender number') }}
+**Bid closing:** {{ tender.closing_at.strftime('%d %b %Y, %H:%M') if tender.closing_at else need('', 'bid closing date') }}
+**Date:** {{ today }}
+
+Dear Sir / Madam,
+
+We, **{{ company.legal_name or company.name or need('', 'company legal name') }}**, having our registered office at {{ company.address or need('', 'registered address') }}{% if company.city %}, {{ company.city }}{% endif %}{% if company.state %} {{ company.state }}{% endif %}{% if company.pincode %} - {{ company.pincode }}{% endif %}, are pleased to submit our bid for the above tender.
+
+We have read and understood the complete bid document, including all annexures, corrigenda and the terms of the GeM bid, and we agree to abide by them.
+
+| Particular | Detail |
+| --- | --- |
+| Bidder name | {{ company.legal_name or company.name or need('', 'legal name') }} |
+| GSTIN | {{ company.gstin or need('', 'GSTIN') }} |
+| PAN | {{ company.pan or need('', 'PAN') }} |
+| Udyam / MSME | {{ company.udyam or 'Not applicable' }} |
+| Contact email | {{ company.email or need('', 'contact email') }} |
+| Contact phone | {{ company.phone or need('', 'contact phone') }} |
+| EMD | {{ ('₹' ~ '{:,.0f}'.format(tender.emd)) if tender.emd is not none else need('', 'EMD amount') }} |
+| Tender fee | {{ ('₹' ~ '{:,.0f}'.format(tender.tender_fee)) if tender.tender_fee is not none else 'As per bid document' }} |
+
+We further confirm that:
+
+1. The information and documents submitted with this bid are true, complete and correct.
+2. We have not been blacklisted or debarred by any government authority.
+3. We have the technical capability, financial capacity and experience required for this tender.
+4. We will submit the EMD / bid security in the manner prescribed in the bid document.
+5. We will be bound by the terms of the resulting contract if our bid is accepted.
+
+Yours faithfully,
+For **{{ company.legal_name or company.name or need('', 'company name') }}**
+
+{{ need(company.authorised_signatory, 'authorised signatory name') }}
+{{ company.signatory_designation or need('', 'signatory designation') }}
+{{ company.email or '' }}

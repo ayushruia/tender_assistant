@@ -1,0 +1,41 @@
+# Company Profile & Experience Statement
+
+**Bidder:** {{ company.legal_name or company.name or need('', 'legal name') }}
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Date:** {{ today }}
+
+## Firm details
+
+| Particular | Detail |
+| --- | --- |
+| Legal name | {{ company.legal_name or need('', 'legal name') }} |
+| Trade name | {{ company.name or need('', 'trade name') }} |
+| GSTIN | {{ company.gstin or need('', 'GSTIN') }} |
+| PAN | {{ company.pan or need('', 'PAN') }} |
+| CIN | {{ company.cin or 'Not applicable' }} |
+| Udyam | {{ company.udyam or 'Not applicable' }} |
+| Registered address | {{ company.address or need('', 'address') }}, {{ company.city or '' }} {{ company.state or '' }} {{ company.pincode or '' }} |
+| Email / phone | {{ company.email or '' }} / {{ company.phone or '' }} |
+| Employees | {{ company.employees or need('', 'number of employees') }} |
+| Authorised signatory | {{ need(company.authorised_signatory, 'authorised signatory name') }} ({{ company.signatory_designation or need('', 'designation') }}) |
+
+## Annual turnover
+
+| Financial year | Turnover (₹) |
+| --- | --- |
+{% if company.annual_turnover -%}
+{% for year, value in company.annual_turnover.items() -%}
+| {{ year }} | {{ '{:,.0f}'.format(value) }} |
+{% endfor -%}
+{% else -%}
+| [[NEEDS INPUT: financial year]] | [[NEEDS INPUT: turnover]] |
+{% endif %}
+
+## Similar experience
+
+| # | Client / buyer | Work description | Value (₹) | Year completed | Completion certificate |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [[NEEDS INPUT: client]] | [[NEEDS INPUT: work description]] | [[NEEDS INPUT: value]] | [[NEEDS INPUT: year]] | [[NEEDS INPUT: attach certificate]] |
+| 2 | [[NEEDS INPUT: client]] | [[NEEDS INPUT: work description]] | [[NEEDS INPUT: value]] | [[NEEDS INPUT: year]] | [[NEEDS INPUT: attach certificate]] |
+
+> Add one row per past project and attach the corresponding work order and completion certificate. This table is also used to answer experience eligibility criteria.

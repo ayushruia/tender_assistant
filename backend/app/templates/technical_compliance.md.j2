@@ -1,0 +1,29 @@
+# Technical Compliance Statement
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid No.:** {{ tender.external_id or need('', 'tender number') }}
+**Bidder:** {{ company.legal_name or company.name or need('', 'legal name') }}
+
+We confirm that our offered solution complies with the technical specifications of this tender. Clause-wise compliance is recorded below.
+
+| # | Requirement | Category | Compliance | Supporting document / remarks |
+| --- | --- | --- | --- | --- |
+{% for req in requirements -%}
+{% if req.category in ['eligibility', 'document', 'form'] -%}
+| {{ loop.index }} | {{ req.title }} | {{ req.category }} | {{ 'Complied' if req.status == 'satisfied' else 'To be confirmed' }} | {{ req.satisfied_by or 'Attach supporting document' }} |
+{% endif -%}
+{% endfor %}
+
+## Deviations
+
+- [[NEEDS INPUT: list any deviation from the specification, or state None]]
+
+## Supporting documents attached
+
+{% for doc in company.documents -%}
+- {{ doc.kind.replace('_', ' ')|title }}: {{ doc.filename }}
+{% else -%}
+- [[NEEDS INPUT: attach technical datasheets, certificates and compliance documents]]
+{% endfor %}
+
+Authorised signatory: {{ need(company.authorised_signatory, 'authorised signatory name') }} ({{ company.signatory_designation or need('', 'designation') }})

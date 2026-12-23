@@ -1,0 +1,7 @@
+# Optional: real-browser scraping of GeM (bidplus.gem.gov.in).
+# Install with:  pip install -r requirements-browser.txt
+# Then either use an installed browser:
+#   GEM_BROWSER_CHANNEL=chrome            (Chrome)
+#   GEM_BROWSER_EXECUTABLE=/usr/bin/chromium
+# or install Playwright's Chromium:  playwright install chromium
+playwright>=1.44

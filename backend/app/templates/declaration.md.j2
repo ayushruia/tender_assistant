@@ -1,0 +1,22 @@
+# Declaration
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid No.:** {{ tender.external_id or need('', 'tender number') }}
+
+I / We, on behalf of **{{ company.legal_name or company.name or need('', 'legal name') }}**, hereby declare that:
+
+1. The firm is **not blacklisted / debarred / banned** by GeM, any Central or State Government department, PSU or any other buyer as on the date of this bid.
+2. No criminal case related to bidding or contract performance is pending against the firm or its directors.
+3. The firm has not been declared insolvent or bankrupt.
+4. The documents and information submitted with this bid are genuine and correct. We understand that any false statement may lead to rejection of the bid and action under applicable law.
+5. The firm has read the bid document, including all corrigenda, and accepts all terms and conditions.
+6. The firm will maintain confidentiality of the tender and buyer data.
+
+Place: {{ company.city or need('', 'place') }}
+Date: {{ today }}
+
+{{ need(company.authorised_signatory, 'authorised signatory name') }}
+{{ company.signatory_designation or need('', 'designation') }}
+{{ company.legal_name or company.name or '' }}
+
+> Notarisation / stamp paper: [[NEEDS INPUT: confirm whether this declaration needs notarisation or stamp paper as per the bid document]]

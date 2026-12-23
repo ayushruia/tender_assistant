@@ -1,0 +1,27 @@
+# Submission Index & Checklist
+
+**Tender:** {{ tender.title or need('', 'tender title') }}
+**Bid No.:** {{ tender.external_id or need('', 'tender number') }}
+**Bidder:** {{ company.legal_name or company.name or need('', 'legal name') }}
+**Prepared on:** {{ today }}
+
+Use this index as the first page of your physical / scanned submission and as a control sheet before uploading on GeM.
+
+| # | Requirement | Category | Mandatory | Status | Where to find it |
+| --- | --- | --- | --- | --- | --- |
+{% for req in requirements -%}
+| {{ loop.index }} | {{ req.title }} | {{ req.category }} | {{ 'Yes' if req.mandatory else 'No' }} | {{ req.status.replace('_', ' ')|title }} | {{ req.satisfied_by or 'To be prepared' }} |
+{% endfor %}
+
+## Remaining actions
+
+{% set missing = requirements | selectattr('status', 'in', ['missing', 'pending']) | list -%}
+{% if missing -%}
+{% for req in missing -%}
+- [ ] **{{ req.title }}** - {{ req.guidance or 'Prepare and attach the required document.' }}
+{% endfor -%}
+{% else -%}
+- [x] All tracked requirements are satisfied or in progress. Re-check the bid document for anything not captured.
+{% endif %}
+
+> Tip: keep file names consistent (for example `01_GST_certificate.pdf`) so the uploaded bundle is easy for the buyer to evaluate.
