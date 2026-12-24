@@ -80,3 +80,38 @@ def test_guided_chat_replies_without_llm(db):
     assert message.content
     assert "missing" in message.content.lower() or "still" in message.content.lower()
     assert message.meta.get("mode") == "guided"
+
+
+def test_guided_chat_captures_company_details(db):
+    tender = make_tender(db)
+    company = make_company(db)
+    session = create_session(db, tender.id)
+
+    message = post_message(db, session, "Please update my GSTIN 07AABCS1429B1Z8", company)
+    db.refresh(company)
+    assert company.gstin == "07AABCS1429B1Z8"
+    assert "Saved" in message.content
+
+
+def test_chat_tools_update_company_and_requirements(db):
+    from app.services.chat_agent import ToolBox
+
+    tender = make_tender(db)
+    analyze_tender(db, tender)
+    company = make_company(db)
+    evaluate_tender(db, tender, company)
+    box = ToolBox(db, tender, company)
+
+    saved = box.call("update_company_field", {"field": "city", "value": "Mumbai"})
+    assert saved == {"saved": "city", "value": "Mumbai"}
+    assert company.city == "Mumbai"
+
+    requirement = tender.requirements[0]
+    result = box.call("set_requirement_status", {"requirement_id": requirement.id, "status": "waived"})
+    assert result["status"] == "waived"
+
+    box.call("save_company_fact", {"key": "iso_9001", "value": "certified", "label": "ISO 9001"})
+    assert any(fact.key == "iso_9001" for fact in company.facts)
+
+    rejected = box.call("update_company_field", {"field": "id", "value": "1"})
+    assert "error" in rejected

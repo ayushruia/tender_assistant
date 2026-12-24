@@ -1,23 +1,45 @@
 """The tender assistant: an opencode-style chat that guides the bidder.
 
 Two modes:
-* LLM mode (when LLM_API_KEY is set): the model can call tools that read and
-  update the tender workspace.
-* Guided mode (no key): a deterministic advisor that inspects the tender and the
-  company profile and asks for the next missing document or detail.
+* LLM mode (when an AI provider is configured, including keyless free
+  providers): the model can call tools that read and update the tender
+  workspace.
+* Guided mode (no provider): a deterministic advisor that inspects the tender
+  and the company profile and asks for the next missing document or detail.
 """
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from ..models import ChatMessage, ChatSession, Company, Tender
 from . import generator
 from .checklist import evaluate_tender, requirement_counts
-from .company import completeness, missing_items, profile_snapshot
+from .company import completeness, missing_items, profile_snapshot, upsert_fact
 from .llm import LLMError, llm
 
 MAX_HISTORY = 16
+
+COMPANY_FIELDS = [
+    "name",
+    "legal_name",
+    "gstin",
+    "pan",
+    "cin",
+    "udyam",
+    "msme_category",
+    "address",
+    "city",
+    "state",
+    "pincode",
+    "email",
+    "phone",
+    "website",
+    "employees",
+    "authorised_signatory",
+    "signatory_designation",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -87,6 +109,56 @@ TOOL_SCHEMAS: list[dict[str, Any]] = [
             "name": "list_generated_documents",
             "description": "List documents already generated for this tender with their status.",
             "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "update_company_field",
+            "description": "Save one company profile field after the user provides it (e.g. gstin, pan, authorised_signatory, address, email).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "field": {"type": "string", "enum": COMPANY_FIELDS},
+                    "value": {"type": "string"},
+                },
+                "required": ["field", "value"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "save_company_fact",
+            "description": "Store a reusable company fact: ISO certificate, bank details, a past experience project, OEM status, startup certificate, etc.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "key": {"type": "string", "description": "snake_case key, e.g. iso_9001 or experience_nic_laptops"},
+                    "value": {"type": "string"},
+                    "label": {"type": "string"},
+                    "category": {"type": "string"},
+                },
+                "required": ["key", "value"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "set_requirement_status",
+            "description": "Update a tender requirement's status after checking it with the user.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "requirement_id": {"type": "integer"},
+                    "status": {
+                        "type": "string",
+                        "enum": ["missing", "pending", "in_progress", "satisfied", "waived", "not_applicable"],
+                    },
+                },
+                "required": ["requirement_id", "status"],
+            },
         },
     },
 ]
@@ -180,6 +252,39 @@ class ToolBox:
             for d in self.tender.generated_documents
         ]
 
+    def update_company_field(self, field: str, value: str) -> dict:
+        if field not in COMPANY_FIELDS:
+            return {"error": f"{field} is not an editable company field"}
+        try:
+            setattr(self.company, field, int(value) if field == "employees" and value else value)
+        except ValueError:
+            return {"error": "employees must be a number"}
+        self.db.commit()
+        if self.tender:
+            evaluate_tender(self.db, self.tender, self.company)
+        return {"saved": field, "value": value}
+
+    def save_company_fact(self, key: str, value: str, label: str = "", category: str = "general") -> dict:
+        upsert_fact(self.db, self.company, key=key, value=value, label=label, category=category)
+        self.db.commit()
+        if self.tender:
+            evaluate_tender(self.db, self.tender, self.company)
+        return {"saved": key, "value": value}
+
+    def set_requirement_status(self, requirement_id: int, status: str) -> dict:
+        if not self.tender:
+            return {"error": "No tender in this conversation"}
+        allowed = {"missing", "pending", "in_progress", "satisfied", "waived", "not_applicable"}
+        if status not in allowed:
+            return {"error": f"status must be one of {sorted(allowed)}"}
+        requirement = next((r for r in self.tender.requirements if r.id == requirement_id), None)
+        if requirement is None:
+            return {"error": f"No requirement with id {requirement_id}"}
+        requirement.status = status
+        requirement.satisfied_by = f"manual: set by the assistant to {status}"
+        self.db.commit()
+        return {"requirement": requirement.title, "status": status}
+
 
 # ---------------------------------------------------------------------------
 # Prompting
@@ -193,6 +298,7 @@ def _system_prompt(tender: Tender | None, company: Company) -> str:
         "- Use the tools to inspect the workspace. Never invent tender requirements, dates or amounts.",
         "- Guide the user step by step: what to read, which document to prepare, how to fill it, where to upload it.",
         "- Proactively ask for missing information or documents, one thing at a time. Prefer asking over assuming.",
+        "- When the user gives you a company detail, certificate or experience, SAVE it with update_company_field or save_company_fact, then confirm what you saved.",
         "- When company data is missing, say exactly which field or document is needed and why.",
         "- Keep answers concise and practical. Use short markdown lists. Amounts in INR.",
         "- You are not the buyer and cannot submit the bid; the user signs and uploads it on GeM.",
@@ -241,6 +347,7 @@ def get_tender(db, session: ChatSession) -> Tender | None:
 
 def post_message(db, session: ChatSession, content: str, company: Company) -> ChatMessage:
     tender = get_tender(db, session)
+    llm.load_from_db(db)
     user_message = ChatMessage(session_id=session.id, role="user", content=content)
     db.add(user_message)
     db.commit()
@@ -308,7 +415,28 @@ def _llm_reply(
 # ---------------------------------------------------------------------------
 # Guided fallback advisor
 # ---------------------------------------------------------------------------
+def _capture_company_details(db, company: Company, content: str) -> list[str]:
+    """Guided-mode helper: save details the user states explicitly (GSTIN, PAN, ...)."""
+    patterns = [
+        ("gstin", r"gstin[^A-Z0-9]{0,12}([0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9][A-Z][A-Z0-9])"),
+        ("pan", r"\bpan\b[^A-Z0-9]{0,12}([A-Z]{5}[0-9]{4}[A-Z])"),
+        ("udyam", r"udyam[^A-Z0-9]{0,15}([A-Z]{2,6}-[A-Z]{2}-\d{2}-\d{7})"),
+        ("email", r"e-?mail[^\w@]{0,15}([\w.+-]+@[\w-]+\.[\w.]+)"),
+        ("phone", r"(?:phone|mobile|contact)[^\d+]{0,12}(\+?\d[\d\s-]{8,14}\d)"),
+    ]
+    saved = []
+    for field, pattern in patterns:
+        match = re.search(pattern, content, re.IGNORECASE)
+        if match:
+            setattr(company, field, match.group(1).strip())
+            saved.append(field)
+    if saved:
+        db.commit()
+    return saved
+
+
 def _local_reply(db, tender: Tender | None, company: Company, content: str) -> str:
+    captured = _capture_company_details(db, company, content)
     text = content.lower()
     profile = completeness(company)
     gaps = missing_items(company)
@@ -320,6 +448,15 @@ def _local_reply(db, tender: Tender | None, company: Company, content: str) -> s
         if not gaps:
             return "Your company profile is complete - nice."
         return f"The next thing I need from you: **{gaps[0]}**."
+
+    if captured:
+        return (
+            f"Saved to your company profile: **{', '.join(captured)}**.\n\n"
+            f"{company_line()}\n\n"
+            f"{next_gap()}\n\n"
+            "You can also send turnover figures, experience details, ISO/bank information - "
+            "or configure a free AI provider in AI settings for a fully conversational assistant."
+        )
 
     if not tender:
         return (

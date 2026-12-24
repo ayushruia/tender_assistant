@@ -172,6 +172,33 @@ class ImportResult(BaseModel):
     prepared: bool = False
 
 
+# --- AI provider settings ----------------------------------------------------
+class AISettingsIn(BaseModel):
+    provider: str
+    model: str = ""
+    api_key: str | None = None  # None keeps the saved key, "" clears it
+
+
+class AIProviderOut(BaseModel):
+    id: str
+    label: str
+    configured: bool
+    local: bool
+    keyless: bool = False
+    models: list[str]
+    docs_url: str = ""
+    note: str = ""
+
+
+class AISettingsOut(BaseModel):
+    provider: str
+    label: str
+    model: str
+    has_key: bool
+    keyless: bool = False
+    mode: str  # llm | guided
+
+
 class RequirementUpdate(BaseModel):
     status: str | None = None
     satisfied_by: str | None = None

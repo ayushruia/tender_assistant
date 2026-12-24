@@ -163,7 +163,28 @@ export interface Insights {
 export interface SystemStatus {
   llm_mode: "llm" | "guided";
   llm_model: string | null;
+  llm_provider?: string;
   browser_scraping: boolean;
   gem_base_url: string;
   data_dir: string;
+}
+
+export interface AIProvider {
+  id: string;
+  label: string;
+  configured: boolean;
+  local: boolean;
+  keyless: boolean;
+  models: string[];
+  docs_url: string;
+  note: string;
+}
+
+export interface AISettings {
+  provider: string;
+  label: string;
+  model: string;
+  has_key: boolean;
+  keyless: boolean;
+  mode: "llm" | "guided";
 }

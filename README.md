@@ -112,12 +112,42 @@ With **Prepare documents automatically** enabled, TenderDesk creates the tender,
 
 ## Assistant modes
 
+The assistant works in two modes and can be tied to multiple free providers, similar to opencode:
+
 | Mode | When | Behaviour |
 | --- | --- | --- |
-| LLM | `LLM_API_KEY` set | OpenAI-compatible chat with tools: tender overview, requirements, company gaps, profile, bid-document search, generate pack, list generated docs |
-| Guided | no key | Deterministic advisor that reads the workspace and answers about missing documents, profile gaps, EMD/MSE, pricing, status - always asking for the next missing item |
+| LLM | any provider is selected (keyless or with a key) | OpenAI-compatible chat with tools: tender overview, requirements, company gaps, bid-document search, generate pack, **update company fields/facts and requirement statuses** |
+| Guided | no provider selected | Deterministic advisor that reads the workspace, answers about missing documents, profile gaps, EMD/MSE, pricing and status - and saves details you state (GSTIN, PAN, Udyam, email, phone) |
 
-Configure with `LLM_API_KEY`, `LLM_BASE_URL` (any OpenAI-compatible endpoint) and `LLM_MODEL`.
+**Free providers that need no API key** (pick one in *Assistant → AI settings* and start chatting immediately):
+
+| Provider | Free models | Notes |
+| --- | --- | --- |
+| **OVHcloud AI Endpoints** (`ovh`) | `DeepSeek-V4.1-Flash-1017`, `Qwen3.5-397B-A17B`, Llama 3.3 70B, Mistral Small 3.2, gpt-oss-120b | Anonymous tier, ~2 req/min per model per IP |
+| **Kilo Gateway** (`kilo`) | `kilo-auto/free`, Solar Mini 4.5, Nemotron 3.5/3 Ultra, Intellect-4, Toolcall | Anonymous free routes, ~200 req/hour per IP, tool calling |
+| **GrexLabs** (`grexlabs`) | `auto:free`, `deepseek/deepseek-v4:free`, DeepSeek R2, GLM-5.3, Kimi K4 | Keyless `:free` routes, shared capacity |
+| **BlockRun** (`blockrun`) | `nvidia/nemotron-3.5-lightning`, Nemotron Ultra/Super, Laguna XS, MiniMax M3.1 | No key for free models, ~10 req/min per IP |
+| **Pollinations** (`pollinations`) | `openai-fast` | Legacy keyless endpoint, 1 reply / 45 s per network; optional key lifts limits |
+| **OpenCode Zen** (`opencode`) | `deepseek-v4.1-flash-free`, MiMo-V2.6-Flash, Nemotron 3.5, Muse Ember, Flint | Promo free routes; limits can be hit quickly |
+| **AI Horde** (`aihorde`) | Llama 3.2 3B, Qwen3.8-Flash, Qwen4 35B, Devstral | Public anonymous key `0000000000`; volunteer queue, slow, text replies |
+| **Ollama** (`ollama`) | your local models | Runs on your machine, private |
+
+**Free-tier providers with an API key:** **OpenRouter** (free `:free` models including DeepSeek R1), **Groq**, **Google Gemini**, **Mistral**, **Cerebras**, **Together AI**, **Hugging Face**, **DeepSeek** (official `deepseek-chat` / `deepseek-reasoner`) and any **OpenAI-compatible** endpoint.
+
+Configure them in the portal: *Assistant → AI settings* → pick provider (the dropdown groups keyless and key-based providers), model and - only when needed - paste a key. Keyless providers run without a key and accept an optional key (e.g. Pollinations or AI Horde) to lift limits. The selection and key are stored locally in your TenderDesk database (`ai_provider`, `ai_model`, `ai_api_key` settings), never sent anywhere except the provider you choose. Switching providers clears the previous provider's key. You can also use environment variables:
+
+```bash
+# optional keys for keyless providers
+POLLINATIONS_API_KEY=...  OPENCODE_API_KEY=...  AIHORDE_API_KEY=...
+# free-tier providers
+OPENROUTER_API_KEY=...   GROQ_API_KEY=...      GEMINI_API_KEY=...
+MISTRAL_API_KEY=...      CEREBRAS_API_KEY=...   TOGETHER_API_KEY=...
+HF_TOKEN=...             DEEPSEEK_API_KEY=...
+OLLAMA_BASE_URL=http://localhost:11434/v1
+LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=...   # custom endpoint
+```
+
+> Free public endpoints are shared, rate-limited and may log prompts - don't send confidential company documents through them. For private use, point the assistant at a local **Ollama** model. If a free provider is rate-limited the assistant automatically falls back to guided mode for that reply.
 
 ## Repository layout
 

@@ -1,4 +1,6 @@
 import type {
+  AIProvider,
+  AISettings,
   ChatMessage,
   ChatSession,
   Company,
@@ -109,6 +111,14 @@ export const api = {
   // insights & system
   insights: (tenderId: number) => request<Insights>(`/api/insights/${tenderId}`),
   systemStatus: () => request<SystemStatus>("/api/system/status"),
+  aiProviders: () => request<AIProvider[]>("/api/ai/providers"),
+  aiSettings: () => request<AISettings>("/api/ai/settings"),
+  saveAISettings: (payload: { provider: string; model?: string; api_key?: string }) =>
+    request<AISettings>("/api/ai/settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
 };
 
 export function normalizeTender(tender: TenderDetail): TenderDetail {

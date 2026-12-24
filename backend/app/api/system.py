@@ -1,10 +1,12 @@
 """Health and capability endpoints."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
 
 from ..config import settings
-from ..services.llm import llm
+from ..db import get_db
+from ..services.llm import llm, PROVIDER_MAP
 
 router = APIRouter(prefix="/api", tags=["system"])
 
@@ -15,16 +17,18 @@ def health():
 
 
 @router.get("/system/status")
-def system_status():
+def system_status(db: Session = Depends(get_db)):
     try:
         import playwright  # noqa: F401
 
         browser = True
     except ImportError:
         browser = False
+    llm.load_from_db(db)
     return {
         "llm_mode": "llm" if llm.available else "guided",
         "llm_model": llm.model if llm.available else None,
+        "llm_provider": PROVIDER_MAP[llm.provider].label if llm.provider in PROVIDER_MAP else "Guided",
         "browser_scraping": browser,
         "gem_base_url": settings.gem_base_url,
         "data_dir": str(settings.data_dir),
