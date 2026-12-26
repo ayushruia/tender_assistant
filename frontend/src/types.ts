@@ -160,7 +160,15 @@ export interface Insights {
   note: string;
 }
 
+export interface Health {
+  ok: boolean;
+  app: string;
+  version: string;
+  commit: string;
+}
+
 export interface SystemStatus {
+  version: string;
   llm_mode: "llm" | "guided";
   llm_model: string | null;
   llm_provider?: string;

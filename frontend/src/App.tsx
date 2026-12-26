@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "./api";
 import { Company } from "./components/Company";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { TenderList } from "./components/TenderList";
@@ -8,6 +9,14 @@ type View = { name: "tenders" } | { name: "company" } | { name: "tender"; id: nu
 
 export default function App() {
   const [view, setView] = useState<View>({ name: "tenders" });
+  const [version, setVersion] = useState("");
+
+  useEffect(() => {
+    api
+      .health()
+      .then((health) => setVersion(health.version))
+      .catch(() => undefined);
+  }, []);
 
   return (
     <div className="app-shell">
@@ -39,7 +48,9 @@ export default function App() {
               <li>Sign & upload</li>
             </ol>
           </div>
-          <p className="sidebar-version">TenderDesk v0.1 · V2 insights included as preview</p>
+          <p className="sidebar-version">
+            TenderDesk {version ? `v${version}` : "v0.1"} · V2 insights included as preview
+          </p>
         </div>
       </aside>
 

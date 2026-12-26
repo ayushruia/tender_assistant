@@ -1,14 +1,51 @@
-name: Windows executable
+name: Windows release
 
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-windows-exe:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_VERSION="$(tr -d '[:space:]' < VERSION)"
+          if ! [[ "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::VERSION must be SemVer MAJOR.MINOR.PATCH, got '$BASE_VERSION'"
+            exit 1
+          fi
+          BUILD_NUMBER="$(git rev-list --count HEAD)"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          FULL_SHA="$(git rev-parse HEAD)"
+          VERSION="${BASE_VERSION}-build.${BUILD_NUMBER}.g${SHORT_SHA}"
+          TAG="v${VERSION}"
+          ASSET="TenderDesk-${VERSION}-windows-x64.exe"
+          {
+            echo "base_version=$BASE_VERSION"
+            echo "build_number=$BUILD_NUMBER"
+            echo "short_sha=$SHORT_SHA"
+            echo "full_sha=$FULL_SHA"
+            echo "version=$VERSION"
+            echo "tag=$TAG"
+            echo "asset=$ASSET"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "TENDERDESK_VERSION=$VERSION"
+            echo "TENDERDESK_BUILD_NUMBER=$BUILD_NUMBER"
+            echo "TENDERDESK_COMMIT=$FULL_SHA"
+          } >> "$GITHUB_ENV"
+          echo "TenderDesk version: $VERSION ($TAG)"
 
       - uses: actions/setup-node@v4
         with:
@@ -40,9 +77,85 @@ jobs:
       - name: Package Windows executable
         run: pyinstaller packaging/windows/tenderdesk.spec --noconfirm --distpath dist --workpath build
 
-      - name: Upload executable
+      - name: Prepare release assets
+        shell: bash
+        env:
+          ASSET_NAME: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import os
+          import shutil
+          from pathlib import Path
+
+          asset = os.environ["ASSET_NAME"]
+          src = Path("dist/TenderDesk.exe")
+          if not src.is_file():
+              raise SystemExit(f"Missing executable: {src}")
+          out_dir = Path("release")
+          out_dir.mkdir(exist_ok=True)
+          dest = out_dir / asset
+          shutil.copy2(src, dest)
+          digest = hashlib.sha256(dest.read_bytes()).hexdigest()
+          checksum = out_dir / f"{asset}.sha256"
+          checksum.write_text(f"{digest}  {asset}\n", encoding="utf-8")
+          print(f"{digest}  {asset}")
+          PY
+
+      - name: Build release notes
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BASE_VERSION: ${{ steps.version.outputs.base_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
+          FULL_SHA: ${{ steps.version.outputs.full_sha }}
+          ASSET_NAME: ${{ steps.version.outputs.asset }}
+        run: |
+          set -euo pipefail
+          SUBJECT="$(git log -1 --pretty=%s)"
+          {
+            echo "## TenderDesk ${VERSION}"
+            echo ""
+            echo "Automated Windows build for commit [\`${SHORT_SHA}\`](https://github.com/${GITHUB_REPOSITORY}/commit/${FULL_SHA})."
+            echo ""
+            echo "- **Version:** \`${VERSION}\`"
+            echo "- **Base version:** \`${BASE_VERSION}\`"
+            echo "- **Build number:** ${BUILD_NUMBER} (commit count)"
+            echo "- **Commit:** \`${FULL_SHA}\` - ${SUBJECT}"
+            echo ""
+            echo "### Downloads"
+            echo ""
+            echo "- \`${ASSET_NAME}\` - single-file Windows x64 executable (starts the local portal and opens your browser)"
+            echo "- \`${ASSET_NAME}.sha256\` - SHA-256 checksum"
+            echo ""
+            echo "Data is stored in \`%LOCALAPPDATA%\\TenderDesk\\data\`. The executable is unsigned, so Windows SmartScreen may ask for confirmation on first run."
+          } > RELEASE_NOTES.md
+
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TenderDesk-windows-${{ github.sha }}
-          path: dist/TenderDesk.exe
+          name: TenderDesk-${{ steps.version.outputs.version }}-windows-x64
+          path: |
+            release/${{ steps.version.outputs.asset }}
+            release/${{ steps.version.outputs.asset }}.sha256
+            RELEASE_NOTES.md
           if-no-files-found: error
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_TITLE: TenderDesk ${{ steps.version.outputs.version }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --notes-file RELEASE_NOTES.md
+          else
+            gh release create "$RELEASE_TAG" --target "$COMMIT_SHA" --title "$RELEASE_TITLE" --notes-file RELEASE_NOTES.md --latest
+          fi
+          gh release upload "$RELEASE_TAG" release/* --clobber

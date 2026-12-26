@@ -8,6 +8,7 @@ import type {
   Completeness,
   Fact,
   GeneratedDocument,
+  Health,
   Insights,
   Requirement,
   SystemStatus,
@@ -109,6 +110,7 @@ export const api = {
     request<ChatMessage>(`/api/chat/sessions/${sessionId}/messages`, json({ content })),
 
   // insights & system
+  health: () => request<Health>("/api/health"),
   insights: (tenderId: number) => request<Insights>(`/api/insights/${tenderId}`),
   systemStatus: () => request<SystemStatus>("/api/system/status"),
   aiProviders: () => request<AIProvider[]>("/api/ai/providers"),

@@ -12,6 +12,7 @@ from .config import settings
 from .db import SessionLocal, init_db
 from .seed import seed_if_empty
 from .services.llm import llm
+from .version import APP_VERSION
 
 
 @asynccontextmanager
@@ -26,7 +27,7 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="TenderDesk", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="TenderDesk", version=APP_VERSION, lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

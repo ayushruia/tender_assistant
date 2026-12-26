@@ -64,11 +64,15 @@ pip install -r backend/requirements.txt -r backend/requirements-browser.txt pyin
 pyinstaller packaging/windows/tenderdesk.spec --noconfirm
 ```
 
-The executable is `dist\TenderDesk.exe`. On first launch it seeds the demo workspace, stores data in `%LOCALAPPDATA%\TenderDesk\data` (logs in `%LOCALAPPDATA%\TenderDesk\logs`), listens on `http://127.0.0.1:8765` (or the next free port) and opens the browser. Flags: `--no-browser`, `--port`, `--host`.
+The executable is `dist\TenderDesk.exe` with the version embedded in its Windows file properties and in the portal sidebar. On first launch it seeds the demo workspace, stores data in `%LOCALAPPDATA%\TenderDesk\data` (logs in `%LOCALAPPDATA%\TenderDesk\logs`), listens on `http://127.0.0.1:8765` (or the next free port) and opens the browser. Flags: `--no-browser`, `--port`, `--host`.
 
 - Browser scraping in the packaged app uses your installed Chrome via Playwright (`GEM_BROWSER_CHANNEL=chrome` is the default on Windows); without Chrome, discovery falls back to manual entry.
 - The exe is unsigned, so Windows SmartScreen may ask for confirmation on first run.
-- `.github/workflows/windows-build.yml` builds the executable on every push and uploads it as the `TenderDesk-windows-<sha>` artifact.
+- `.github/workflows/windows-build.yml` builds the executable on every pushed commit and publishes a GitHub Release for it:
+  - **Version:** `<VERSION>-build.<commit-count>.g<short-sha>`, e.g. `0.1.0-build.4.gc622ad7`, from the root `VERSION` (base SemVer) plus git history. It is deterministic per commit; bump `VERSION` to change the base version.
+  - **Tag & title:** `v<version>` and `TenderDesk <version>`, with release notes linking the commit, build number and version.
+  - **Release assets:** `TenderDesk-<version>-windows-x64.exe` and its `.sha256` checksum (also kept as a workflow artifact).
+  - Re-running the workflow for the same commit updates the existing release and overwrites the assets instead of creating duplicates. The workflow grants itself `contents: write` to publish releases.
 
 ## GeM discovery and browser scraping
 
@@ -152,6 +156,8 @@ LLM_API_KEY=... LLM_BASE_URL=... LLM_MODEL=...   # custom endpoint
 ## Repository layout
 
 ```
+VERSION               base SemVer for releases (used by the Windows workflow)
+packaging/windows/    PyInstaller spec, entry point, build metadata / version resource
 backend/
   app/
     main.py            FastAPI app + SPA serving
@@ -198,7 +204,7 @@ Interactive API docs: `http://localhost:8000/docs`.
 ## Tests
 
 ```bash
-cd backend && .venv/bin/python -m pytest -q     # 8 passed
+cd backend && .venv/bin/python -m pytest -q     # 17 passed
 ```
 
 The suite covers heuristic extraction (requirements, amounts, dates, re-analysis), checklist matching, DOCX/Markdown generation, guided chat and API smoke tests, using an isolated temporary SQLite database.

@@ -7,7 +7,9 @@ Build (from the repository root, after `cd frontend && npm run build`):
 
 The resulting single-file executable starts the portal and opens the browser.
 """
+import importlib.util
 import os
+import tempfile
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
@@ -16,13 +18,33 @@ ROOT = Path(SPECPATH).resolve().parent.parent
 FRONTEND_DIST = ROOT / "frontend" / "dist"
 TEMPLATES = ROOT / "backend" / "app" / "templates"
 ENTRY = ROOT / "packaging" / "windows" / "entry.py"
+META_DIR = Path(tempfile.mkdtemp(prefix="tenderdesk-build-"))
 
 if not (FRONTEND_DIST / "index.html").exists():
     raise SystemExit("Frontend build missing. Run: cd frontend && npm ci && npm run build")
 
+
+def _load_build_metadata():
+    path = Path(SPECPATH) / "build_metadata.py"
+    spec = importlib.util.spec_from_file_location("tenderdesk_build_metadata", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_build_metadata = _load_build_metadata()
+_build = _build_metadata.resolve_build_metadata(ROOT)
+VERSION = str(_build["version"])
+COMMIT = str(_build["commit"])
+VERSION_FILE = _build_metadata.write_version_resource(META_DIR / "version_info.txt", VERSION, COMMIT)
+BUILD_INFO_FILE = _build_metadata.write_build_info(
+    META_DIR / "build_info.json", VERSION, COMMIT, int(_build["build"])
+)
+
 datas = [
     (str(TEMPLATES), "app/templates"),
     (str(FRONTEND_DIST), "frontend/dist"),
+    (str(BUILD_INFO_FILE), "app"),
 ]
 binaries = []
 hiddenimports = [
@@ -85,4 +107,5 @@ exe = EXE(
     codesign_identity=None,
     entitlements_file=None,
     icon=None,
+    version=str(VERSION_FILE),
 )
